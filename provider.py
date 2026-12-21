@@ -1,7 +1,9 @@
 import os
+import json
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from tools import add_numbers
 
 load_dotenv()
 
@@ -9,14 +11,59 @@ client = OpenAI(
     base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"]
 )
 
-def llm_response(prompt)->str:
+TOOLS = [{
+    "type":"function",
+    "function":{
+        "name":"add_numbers",
+        "description":"Add two numbers and return the sum",
+        "parameters":{
+            "type":"object",
+            "properties":{
+                "a":{"type":"number"},
+                "b":{"type":"number"},
+            },
+            "required":["a","b"]
+        }
+    }
+}]
+
+def ask_llm(prompt)->str:
+    messages=[{"role": "user", "content": prompt},]
+    
     response = client.chat.completions.create(
         model="recursive/flint-v1.1:free",
-        messages=[
-            {"role": "user", "content": prompt},
-        ],
+        messages=messages,
+        tools=TOOLS
     )
 
-    return response.choices[0].message.content
+    assistant_message= response.choices[0].message
+
+    if not assistant_message.tool_calls:
+        return assistant_message.content
+
+    #since there is a requested tool call from llm we append the llm message to maintain context sequence
+    messages.append(assistant_message.model_dump(exclude_none=True))
+
+    for tool_call in assistant_message.tool_calls:
+        if tool_call.function.name != "add_numbers":
+            raise ValueError(f"Unkown tool : {tool_call.function.name}")
+
+        arguments = json.loads(tool_call.function.arguments)
+        result = add_numbers(arguments["a"],arguments["b"])
+        
+        #add the result of the tool call to the message
+        messages.append({
+            "role":"tool",
+            "tool_call_id":tool_call.id,
+            "content":str(result)
+        })
+
+        response = client.chat.completions.create(
+            model="recursive/flint-v1.1:free",
+            messages=messages,
+        )
+
+        return response.choices[0].message.content
+
 
 
