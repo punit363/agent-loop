@@ -121,6 +121,46 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(result["tool_call_id"], "listing")
             self.assertTrue(result["content"].startswith("Tool error:"))
 
+    def test_read_file_returns_contents_to_model(self):
+        with TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            (workspace / "example.txt").write_text("hello from workspace", encoding="utf-8")
+            responses = [
+                completion(tool_call("read-1", '{"target":"example.txt"}', name="read_file")),
+                completion(content="Read file."),
+            ]
+            with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(provider.ask_llm("Read file", workspace), "Read file.")
+            result = create.call_args.kwargs["messages"][-1]
+            self.assertEqual(result, {
+                "role": "tool", "tool_call_id": "read-1", "content": "hello from workspace"
+            })
+            tool_schema = next(
+                tool["function"]["parameters"] for tool in provider.TOOLS
+                if tool["function"]["name"] == "read_file"
+            )
+            self.assertEqual(tool_schema["properties"]["target"]["type"], "string")
+            self.assertIn("target", tool_schema["required"])
+
+    def test_read_file_rejects_path_outside_workspace(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace = root / "workspace"
+            workspace.mkdir()
+            (root / "outside.txt").write_text("private fixture", encoding="utf-8")
+            responses = [
+                completion(tool_call("read-2", '{"target":"../outside.txt"}', name="read_file")),
+                completion(content="Unable to read file."),
+            ]
+            with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(provider.ask_llm("Read file", workspace), "Unable to read file.")
+            result = create.call_args.kwargs["messages"][-1]
+            self.assertEqual(result["tool_call_id"], "read-2")
+            self.assertIn("outside the workspace", result["content"])
+            self.assertNotIn("private fixture", result["content"])
+
     def test_provider_error_returns_clear_message(self):
         error = APIError(
             "Simulated failure", request=Request("POST", "https://example.invalid"), body=None

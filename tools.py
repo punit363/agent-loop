@@ -29,7 +29,7 @@ def list_files(path: str | Path) -> dict[str, list[str]]:
     return {"files": files, "directories": directories}
 
 
-# Validates 
+# Validates workspace and target path to prevent from symlinks and invalid access beyond workspace
 def validate_workspace(workspace: str | Path, target: str | Path) -> Path:
     workspace_path = Path(workspace).expanduser().resolve(strict=True)
     if not workspace_path.is_dir():
@@ -46,7 +46,8 @@ def validate_workspace(workspace: str | Path, target: str | Path) -> Path:
         raise ValueError(f"Target is outside the workspace: {target}") from error
     return target_path
 
-def read_file(workspace:str | Path, target:str|Path)->str:
+
+def read_file(workspace: str | Path, target: str | Path) -> str:
     target = validate_workspace(workspace, target)
 
     if not target.is_file():
@@ -55,3 +56,26 @@ def read_file(workspace:str | Path, target:str|Path)->str:
     content = target.read_text(encoding="utf-8")
 
     return content
+
+
+def search_file(workspace: str | Path, target: str | Path, query: str) -> list:
+    target_path = validate_workspace(workspace, target)
+
+    if not target_path.is_file():
+        raise FileNotFoundError(f"Target file not found: {target}")
+
+    if not isinstance(query, str):
+        raise ValueError("Query is not a string")
+
+    if query == "":
+        raise ValueError("Empty query detected")
+
+    file_contents = read_file(workspace, target)
+
+    matches = [
+        (line_num, line)
+        for line_num, line in enumerate(file_contents.splitlines(), start=1)
+        if query in line
+    ]  # splitline else it iterates char wise
+
+    return matches

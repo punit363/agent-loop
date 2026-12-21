@@ -4,7 +4,7 @@ import openai
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from tools import add_numbers, list_files
+from tools import add_numbers, list_files, read_file
 
 load_dotenv()
 
@@ -40,6 +40,23 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "read a files in a workspace",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "target": {
+                        "type": "string",
+                        "description": "File path relative to the selected workspace.",
+                    },
+                },
+                "required": ["target"],
+            },
+        },
+    },
 ]
 
 
@@ -69,19 +86,24 @@ def ask_llm(prompt, workspace_path) -> str:
         for tool_call in assistant_message.tool_calls:
             try:
                 output = ""
-                if tool_call.function.name == "add_numbers":
-                    arguments = json.loads(tool_call.function.arguments)
-                    print(f"Running tool: {tool_call.function.name}")
-                    result = add_numbers(arguments["a"], arguments["b"])
-                    output = str(result)
-                elif tool_call.function.name == "list_files":
-                    arguments = json.loads(tool_call.function.arguments)
-                    print(f"Running tool: {tool_call.function.name}")
-                    result = list_files(workspace_path)
-                    output = json.dumps(result) #object to json formatter string
-                else:
-                    raise ValueError(f"Unkown tool : {tool_call.function.name}")
-
+                match tool_call.function.name:
+                    case "add_numbers":
+                        arguments = json.loads(tool_call.function.arguments)
+                        print(f"Running tool: {tool_call.function.name}")
+                        result = add_numbers(arguments["a"], arguments["b"])
+                        output = str(result)
+                    case "list_files":
+                        arguments = json.loads(tool_call.function.arguments)
+                        print(f"Running tool: {tool_call.function.name}")
+                        result = list_files(workspace_path)
+                        output = json.dumps(result)  # object to json formatter string
+                    case "read_file":
+                        arguments = json.loads(tool_call.function.arguments)
+                        print(f"Running tool: {tool_call.function.name}")
+                        result = read_file(workspace_path, arguments["target"])
+                        output = str(result)
+                    case _:
+                        raise ValueError(f"Unkown tool : {tool_call.function.name}")
 
             except (ValueError, KeyError, TypeError, OSError) as error:
                 output = f"Tool error: {error}"
