@@ -4,7 +4,7 @@ import openai
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from tools import add_numbers, list_files, read_file
+from tools import add_numbers, list_files, read_file, search_file
 
 load_dotenv()
 
@@ -57,6 +57,32 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_file",
+            "description": "search a query in a file in workspace",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "target": {
+                        "type": "string",
+                        "description": "File path relative to the selected workspace.",
+                    },
+                    "query": {
+                        "type": "string",
+                        "description": "A query to search in target file in workspace",
+                    },
+                    "match_limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The maximum no of lines matching query you want from a file",
+                    },
+                },
+                "required": ["target", "query", "match_limit"],
+            },
+        },
+    },
 ]
 
 
@@ -102,6 +128,13 @@ def ask_llm(prompt, workspace_path) -> str:
                         print(f"Running tool: {tool_call.function.name}")
                         result = read_file(workspace_path, arguments["target"])
                         output = str(result)
+                    case "search_file":
+                        arguments = json.loads(tool_call.function.arguments)
+                        print(f"Running tool: {tool_call.function.name}")
+                        result = search_file(
+                            workspace_path, arguments["target"], arguments["query"],arguments["match_limit"]
+                        )
+                        output = json.dumps(result)
                     case _:
                         raise ValueError(f"Unkown tool : {tool_call.function.name}")
 

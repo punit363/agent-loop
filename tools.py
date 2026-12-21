@@ -58,7 +58,9 @@ def read_file(workspace: str | Path, target: str | Path) -> str:
     return content
 
 
-def search_file(workspace: str | Path, target: str | Path, query: str) -> list:
+def search_file(
+    workspace: str | Path, target: str | Path, query: str, match_limit: int
+) -> list[tuple[int, str]]:
     target_path = validate_workspace(workspace, target)
 
     if not target_path.is_file():
@@ -70,12 +72,47 @@ def search_file(workspace: str | Path, target: str | Path, query: str) -> list:
     if query == "":
         raise ValueError("Empty query detected")
 
-    file_contents = read_file(workspace, target)
+    if not isinstance(match_limit, int) or isinstance(match_limit, bool) or match_limit <= 0:
+        raise ValueError("Match limit must be a positive integer")
 
-    matches = [
-        (line_num, line)
-        for line_num, line in enumerate(file_contents.splitlines(), start=1)
-        if query in line
-    ]  # splitline else it iterates char wise
-
+    matches = []
+    with target_path.open(encoding="utf-8") as file:
+        for line_num, line in enumerate(file, start=1):
+            if query in line:
+                matches.append((line_num, line.rstrip("\r\n")))
+                if len(matches) == match_limit:
+                    break
     return matches
+
+
+def find_in_files(
+    workspace: Path | str, query: str, files: list[Path | str], match_limit: int
+) -> dict[str, str | list[dict[str, str | list[tuple[int, str]]]]]:
+    if not isinstance(query, str):
+        raise ValueError("Query is not a string")
+
+    if query == "":
+        raise ValueError("Empty query detected")
+
+    if not isinstance(match_limit, int) or isinstance(match_limit, bool) or match_limit <= 0:
+        raise ValueError("Match limit must be a positive integer")
+
+    finds = []
+    for file in files:
+        if match_limit <= 0:
+            break
+        query_result = search_file(workspace, file, query, match_limit)
+        match_limit -= len(query_result)
+
+        finds.append({"file": str(file), "query_result": query_result})
+
+    result = {}
+    result["finds"] = finds
+    if match_limit > 0:
+        result["truncated"] = (
+            "All files were searched within the match limit."
+        )
+    else:
+        result["truncated"] = "Match limit reached; more matches may exist."
+
+    return result
