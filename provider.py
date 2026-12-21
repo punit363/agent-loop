@@ -4,7 +4,7 @@ import openai
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from tools import add_numbers
+from tools import add_numbers, list_files
 
 load_dotenv()
 
@@ -27,11 +27,23 @@ TOOLS = [
                 "required": ["a", "b"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_files",
+            "description": "list all files and folders in a directory",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
+        },
+    },
 ]
 
 
-def ask_llm(prompt) -> str:
+def ask_llm(prompt, workspace_path) -> str:
     messages = [
         {"role": "user", "content": prompt},
     ]
@@ -56,15 +68,22 @@ def ask_llm(prompt) -> str:
 
         for tool_call in assistant_message.tool_calls:
             try:
-                if tool_call.function.name != "add_numbers":
+                output = ""
+                if tool_call.function.name == "add_numbers":
+                    arguments = json.loads(tool_call.function.arguments)
+                    print(f"Running tool: {tool_call.function.name}")
+                    result = add_numbers(arguments["a"], arguments["b"])
+                    output = str(result)
+                elif tool_call.function.name == "list_files":
+                    arguments = json.loads(tool_call.function.arguments)
+                    print(f"Running tool: {tool_call.function.name}")
+                    result = list_files(workspace_path)
+                    output = json.dumps(result) #object to json formatter string
+                else:
                     raise ValueError(f"Unkown tool : {tool_call.function.name}")
 
-                arguments = json.loads(tool_call.function.arguments)
-                print(f"Running tool: {tool_call.function.name}")
-                result = add_numbers(arguments["a"], arguments["b"])
-                output = str(result)
 
-            except (ValueError, KeyError, TypeError) as error:
+            except (ValueError, KeyError, TypeError, OSError) as error:
                 output = f"Tool error: {error}"
 
             # add the result of the tool call to the message

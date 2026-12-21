@@ -1,8 +1,11 @@
+import json
 import os
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,10 +16,10 @@ with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
     import provider
 
 
-def tool_call(call_id, arguments):
+def tool_call(call_id, arguments, name="add_numbers"):
     return SimpleNamespace(
         id=call_id,
-        function=SimpleNamespace(name="add_numbers", arguments=arguments),
+        function=SimpleNamespace(name=name, arguments=arguments),
     )
 
 
@@ -50,7 +53,7 @@ class ProviderTests(unittest.TestCase):
 
         with patch.object(provider.client.chat.completions, "create", side_effect=respond):
             with redirect_stdout(StringIO()):
-                self.assertEqual(provider.ask_llm("Add 17, 25, and then 10"), "52")
+                self.assertEqual(provider.ask_llm("Add 17, 25, and then 10", Path(".")), "52")
 
         self.assertEqual(len(requests), 3)
         for request in requests:
@@ -69,7 +72,7 @@ class ProviderTests(unittest.TestCase):
         ]
         with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
             with redirect_stdout(StringIO()):
-                self.assertEqual(provider.ask_llm("Add these values"), "Please provide numbers.")
+                self.assertEqual(provider.ask_llm("Add these values", Path(".")), "Please provide numbers.")
 
         result = create.call_args.kwargs["messages"][-1]
         self.assertEqual(result["role"], "tool")
@@ -83,13 +86,45 @@ class ProviderTests(unittest.TestCase):
             return_value=completion(tool_call("again", '{"a":1,"b":2}')),
         ) as create:
             with redirect_stdout(StringIO()):
-                self.assertIn("maximum model turns reached", provider.ask_llm("Keep adding"))
+                self.assertIn("maximum model turns reached", provider.ask_llm("Keep adding", Path(".")))
         self.assertEqual(create.call_count, 5)
+
+    def test_list_files_returns_selected_workspace_as_json(self):
+        with TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            (workspace / "example.txt").write_text("example")
+            (workspace / "folder").mkdir()
+            responses = [
+                completion(tool_call("listing", "{}", name="list_files")),
+                completion(content="Listed files."),
+            ]
+            with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(provider.ask_llm("List files", workspace), "Listed files.")
+            result = create.call_args.kwargs["messages"][-1]
+            self.assertEqual(result["tool_call_id"], "listing")
+            self.assertEqual(json.loads(result["content"]), {
+                "files": ["example.txt"], "directories": ["folder"]
+            })
+
+    def test_list_files_error_is_returned_to_model(self):
+        responses = [
+            completion(tool_call("listing", "{}", name="list_files")),
+            completion(content="Unable to list workspace."),
+        ]
+        with TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "missing"
+            with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
+                with redirect_stdout(StringIO()):
+                    provider.ask_llm("List files", missing)
+            result = create.call_args.kwargs["messages"][-1]
+            self.assertEqual(result["tool_call_id"], "listing")
+            self.assertTrue(result["content"].startswith("Tool error:"))
 
     def test_provider_error_returns_clear_message(self):
         error = APIError(
             "Simulated failure", request=Request("POST", "https://example.invalid"), body=None
         )
         with patch.object(provider.client.chat.completions, "create", side_effect=error) as create:
-            self.assertEqual(provider.ask_llm("Hello"), "Model request failed: APIError")
+            self.assertEqual(provider.ask_llm("Hello", Path(".")), "Model request failed: APIError")
         create.assert_called_once()
