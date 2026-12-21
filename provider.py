@@ -1,5 +1,6 @@
 import os
 import json
+import openai
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -38,9 +39,12 @@ def ask_llm(prompt) -> str:
     MAX_TURNS = 5
 
     for _ in range(MAX_TURNS):
-        response = client.chat.completions.create(
-            model="recursive/flint-v1.1:free", messages=messages, tools=TOOLS
-        )
+        try:
+            response = client.chat.completions.create(
+                model="recursive/flint-v1.1:free", messages=messages, tools=TOOLS
+            )
+        except openai.APIError as error:
+            return f"Model request failed: {type(error).__name__}"
 
         assistant_message = response.choices[0].message
 

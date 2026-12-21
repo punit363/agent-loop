@@ -1,0 +1,95 @@
+import os
+import unittest
+from contextlib import redirect_stdout
+from copy import deepcopy
+from io import StringIO
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from httpx2 import Request
+from openai import APIError
+
+with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
+    import provider
+
+
+def tool_call(call_id, arguments):
+    return SimpleNamespace(
+        id=call_id,
+        function=SimpleNamespace(name="add_numbers", arguments=arguments),
+    )
+
+
+def completion(*calls, content=None):
+    message = SimpleNamespace(
+        content=content,
+        tool_calls=calls,
+        model_dump=lambda **_: {
+            "role": "assistant",
+            "tool_calls": [
+                {"id": call.id, "type": "function", "function": vars(call.function)}
+                for call in calls
+            ],
+        },
+    )
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+class ProviderTests(unittest.TestCase):
+    def test_loop_returns_tool_results_and_keeps_tools_available(self):
+        responses = iter([
+            completion(tool_call("first", '{"a":17,"b":25}')),
+            completion(tool_call("second", '{"a":42,"b":10}')),
+            completion(content="52"),
+        ])
+        requests = []
+
+        def respond(**request):
+            requests.append(deepcopy(request))
+            return next(responses)
+
+        with patch.object(provider.client.chat.completions, "create", side_effect=respond):
+            with redirect_stdout(StringIO()):
+                self.assertEqual(provider.ask_llm("Add 17, 25, and then 10"), "52")
+
+        self.assertEqual(len(requests), 3)
+        for request in requests:
+            self.assertEqual(request["tools"], provider.TOOLS)
+        for request, call_id, result in zip(requests[1:], ("first", "second"), ("42.0", "52.0")):
+            self.assertEqual(request["messages"][-2]["tool_calls"][0]["id"], call_id)
+            self.assertEqual(
+                request["messages"][-1],
+                {"role": "tool", "tool_call_id": call_id, "content": result},
+            )
+
+    def test_invalid_arguments_return_an_error_with_the_call_id(self):
+        responses = [
+            completion(tool_call("invalid", '{"a":true,"b":5}')),
+            completion(content="Please provide numbers."),
+        ]
+        with patch.object(provider.client.chat.completions, "create", side_effect=responses) as create:
+            with redirect_stdout(StringIO()):
+                self.assertEqual(provider.ask_llm("Add these values"), "Please provide numbers.")
+
+        result = create.call_args.kwargs["messages"][-1]
+        self.assertEqual(result["role"], "tool")
+        self.assertEqual(result["tool_call_id"], "invalid")
+        self.assertTrue(result["content"].startswith("Tool error:"))
+
+    def test_loop_stops_after_five_model_turns(self):
+        with patch.object(
+            provider.client.chat.completions,
+            "create",
+            return_value=completion(tool_call("again", '{"a":1,"b":2}')),
+        ) as create:
+            with redirect_stdout(StringIO()):
+                self.assertIn("maximum model turns reached", provider.ask_llm("Keep adding"))
+        self.assertEqual(create.call_count, 5)
+
+    def test_provider_error_returns_clear_message(self):
+        error = APIError(
+            "Simulated failure", request=Request("POST", "https://example.invalid"), body=None
+        )
+        with patch.object(provider.client.chat.completions, "create", side_effect=error) as create:
+            self.assertEqual(provider.ask_llm("Hello"), "Model request failed: APIError")
+        create.assert_called_once()

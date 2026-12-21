@@ -1,6 +1,6 @@
 # Agent loop
 
-A beginner Python agent that sends a prompt to OpenRouter, executes a requested addition tool, and returns tool results to the model. The model can request tools across multiple turns; the application stops after five model requests.
+A beginner Python agent that sends a prompt to OpenRouter, executes a requested addition tool, and returns tool results to the model. The model can request tools across multiple turns; the application stops after five model turns.
 
 ## Setup
 
@@ -37,7 +37,7 @@ Example prompt:
 Use the add_numbers tool to add 17 and 25, then add 10 to the result.
 ```
 
-The agent prints `Running tool: add_numbers` when it executes the tool. The expected final result is 52; the model controls whether it requests the tool.
+The agent prints `Running tool: add_numbers` before it attempts the tool. The expected final result is 52; the model controls whether it requests the tool.
 
 ## Current scope and limits
 
@@ -45,4 +45,11 @@ The agent prints `Running tool: add_numbers` when it executes the tool. The expe
 - Supports one tool, `add_numbers`, which accepts integers and floats and rejects booleans and non-numeric inputs.
 - Sends tool results or handled tool errors back to the model. OpenRouter API errors are reported as a failure.
 - Processes one user prompt per run; it does not persist conversations between runs or edit files.
-- Stops after five model requests. It has no automated tests yet; the model-provider failure path has not been verified with a simulated test.
+
+## Run the local tests
+
+```bash
+python -m unittest -v
+```
+
+The tests simulate model responses and cover chained addition, calculator argument validation, the turn limit, and a provider failure. They do not require an API key or send network requests.
