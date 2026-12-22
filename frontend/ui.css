@@ -1,0 +1,22 @@
+<style>
+:root { --ink:#111d1c; --accent:#027f7b; --line:#d6e1e0; }
+.stApp { color:var(--ink); }
+[data-testid="stMainBlockContainer"] { max-width:1120px; padding:2.2rem 4rem 2rem; }
+[data-testid="stSidebar"] { border-right:1px solid var(--line); }
+[data-testid="stSidebarContent"] { padding-top:1rem; }
+.wordmark { font-size:30px; letter-spacing:-1.8px; font-weight:700; margin:0 0 3.5rem; }
+.wordmark span { font-size:12px; letter-spacing:0; font-weight:400; opacity:.65; }
+.topline { display:flex; justify-content:space-between; align-items:center; font:11px ui-monospace,monospace; letter-spacing:1.5px; border-bottom:1px solid var(--line); padding-bottom:1.3rem; }
+.access { border:1px solid var(--accent); padding:5px 8px; border-radius:3px; color:var(--accent); letter-spacing:1px; }
+.intro { padding:3.3rem 0 2.8rem; }
+.eyebrow { font:11px ui-monospace,monospace; letter-spacing:2px; color:var(--accent); }
+.intro h1 { font-family:Georgia,serif; font-size:clamp(42px,5.2vw,74px); line-height:1.04; letter-spacing:-3px; font-weight:400; margin:.6rem 0 1.5rem; }
+.lede { max-width:410px; font-size:16px; line-height:1.65; }
+.stButton button { min-height:46px; border-radius:5px; border-color:var(--line); background:transparent; text-align:left; transition:background-color 160ms ease-out, border-color 160ms ease-out; }
+.stButton button:hover { border-color:var(--accent); background:#e6f1f0; }
+.stButton button:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+[data-testid="stChatMessage"] { border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.6); margin-top:1rem; }
+.footnote { font-size:11px; opacity:.7; border-top:1px solid var(--line); margin-top:2.5rem; padding:1rem 0; }
+@media(max-width:700px) { [data-testid="stMainBlockContainer"] {padding:1.5rem 1.2rem;} .intro {padding:2rem 0;} .intro h1 {letter-spacing:-1.5px;} }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important;} }
+</style>
