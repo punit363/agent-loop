@@ -15,6 +15,8 @@ st.set_page_config(
     page_title="Loop — Code explorer", page_icon="↳", layout="wide",
     initial_sidebar_state="auto",
 )
+st.session_state.setdefault("appearance", "Light")
+st.html(f'<span class="loop-theme-{st.session_state.appearance.lower()}" aria-hidden="true"></span>')
 st.html((FRONTEND / "ui.css").read_text())
 
 from backend.config import ConfigurationError, validate_configuration
@@ -49,7 +51,11 @@ with st.sidebar:
         st.caption("Free model endpoint · Python runs require approval.")
 
 with st.container(key="toolbar"):
-    st.html('<div class="breadcrumb"><strong>Loop</strong><span>/</span><span>Cart example</span></div>')
+    header, appearance = st.columns([3, 1], vertical_alignment="center")
+    with header:
+        st.html('<div class="breadcrumb"><strong>Loop</strong><span>/</span><span>Cart example</span></div>')
+    with appearance:
+        st.segmented_control("Appearance", ["Light", "Dark"], key="appearance", required=True, label_visibility="collapsed")
 
 with st.container(key="workbench"):
     st.html('<div class="page-title"><h1>Code explorer</h1><span class="scope-tag">Read-only workspace</span></div>')

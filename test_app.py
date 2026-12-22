@@ -24,6 +24,13 @@ class WebAppTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state["runs"][0]["answer"], "The cart total is 30.")
         self.assertEqual(len(app.session_state["runs"][0]["tools"]), 1)
+        app.button_group[0].set_value("Dark").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["appearance"], "Dark")
+        self.assertEqual(app.session_state["runs"][0]["answer"], "The cart total is 30.")
+        app.radio[0].set_value("README.md").run()
+        self.assertEqual(app.session_state["appearance"], "Dark")
+        self.assertIn((Path("demo_workspace") / "README.md").read_text().strip(), [code.value for code in app.code])
         app.sidebar.button[0].click().run()
         self.assertEqual(app.session_state["runs"], [])
 

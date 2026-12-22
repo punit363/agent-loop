@@ -24,6 +24,11 @@ class WebApprovalTests(unittest.TestCase):
                 execute.assert_not_called()
                 app.run()
                 self.assertFalse(app.exception)
+                app.button_group[0].set_value("Dark").run()
+                self.assertFalse(app.exception)
+                self.assertIs(app.session_state["approval_job"], job)
+                self.assertIs(job["pending"], pending)
+                execute.assert_not_called()
                 label = "Approve and run" if approved else "Reject"
                 next(button for button in app.button if button.label == label).click().run()
                 job["thread"].join(timeout=2)
