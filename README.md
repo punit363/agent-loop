@@ -62,10 +62,13 @@ Run the fixed sample workspace in a browser:
 python -m streamlit run frontend/app.py
 ```
 
-Open the localhost address printed by Streamlit. The sidebar previews the bundled
-`demo_workspace` files. Ask a question or select an example prompt. The app shows
-model turns, tool activity, the answer, and an expandable activity history.
-Each question starts a fresh agent run. Clear session resets this browser session.
+Open the localhost address printed by Streamlit. Select a bundled `demo_workspace`
+file in the sidebar to inspect it in Source preview. Ask a question or select an
+example prompt. The app shows model turns, tool activity, the answer, and an
+expandable activity history beside the source. On smaller screens, these panes stack.
+Use the Light/Dark switch to change appearance without clearing the conversation
+or a pending approval. New browser sessions start in Light mode. Each question
+starts a fresh agent run. Clear session resets this browser session.
 
 The provider now offers addition, listing, UTF-8 reading and case-sensitive file
 search. The sample workspace is fixed and its file tools are read-only. Python
@@ -102,6 +105,22 @@ this local web-interface milestone. Free model availability and latency vary.
   remain the presentation plan's Milestone 3.
 
 
+## Presentation UI refresh — 22 December 2026
+
+- Replaced the presentation layout with a responsive code-explorer workspace,
+  file navigation, source preview and conversation area.
+- Added Light and Dark appearances, including readable code, activity panels,
+  approval actions and disabled controls in both themes.
+- Kept exact-code approval and rejection before Daytona execution. Active runs
+  and pending approvals remain above the message composer.
+- All 18 offline tests passed. Regression checks cover conversation history,
+  file selection and pending approval preservation when changing appearance.
+- Both themes were reviewed in Chrome at 1440px, 768px and 390px, with no page
+  horizontal overflow. Conversation and approval checks used mocked responses
+  without live model requests or sandbox compute.
+- Design direction and visual-check limitations are recorded in
+  [.taste-skill/notes.md](.taste-skill/notes.md).
+
 ## Code organization
 
 - `frontend/app.py` and `frontend/ui.css` contain the Streamlit interface.
@@ -135,7 +154,9 @@ the dependency installation and tests for that version before the demo.
 Configure both provider keys in Streamlit deployment secrets. The deployment
 uses the root `requirements.txt`. Keep the app private for the presentation,
 and verify viewer access before enabling the shared provider credentials.
-No hosted deployment has been verified yet.
+The project owner reported the [hosted app](https://agent-loop-gadrtjarofwm64hrbtbf3f.streamlit.app/)
+working. The UI refresh above was verified locally; the hosted result still needs
+a check after deployment updates.
 
 Live local checks on 22 December verified that browser approval ran `print(30)`
 in Daytona with output 30 and exit code 0, followed by sandbox deletion. Rejecting
