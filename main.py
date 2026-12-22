@@ -27,6 +27,6 @@ print(f"Workspace: {workspace_path}")
 from backend.provider import ask_llm
 
 prompt = input("You: ")
-answer = ask_llm(prompt,workspace_path)
+answer = ask_llm(prompt, workspace_path)
 
 print("Agent: ", answer)

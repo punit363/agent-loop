@@ -106,7 +106,7 @@ TOOLS = [
 ]
 
 
-def ask_llm(prompt, workspace_path, on_event=None) -> str:
+def ask_llm(prompt, workspace_path, on_event=None, approve_code=None) -> str:
     messages = [
         {"role": "user", "content": prompt},
     ]
@@ -167,7 +167,11 @@ def ask_llm(prompt, workspace_path, on_event=None) -> str:
                         print(
                             f"Agents wants approval to run the following python code: \n {arguments["code"]}"
                         )
-                        execute = ask_yes_no("Do accept this code execution?")
+                        execute = (
+                            approve_code(arguments["code"])
+                            if approve_code is not None
+                            else ask_yes_no("Do accept this code execution?")
+                        )
                         if execute:
                             print(f"Running tool: {tool_call.function.name}")
                             result = run_python(arguments["code"])

@@ -52,7 +52,7 @@ The agent prints `Running tool: add_numbers` before it attempts the tool. The ex
 python -m unittest -v
 ```
 
-The tests simulate model responses and cover chained addition, calculator argument validation, the turn limit, and a provider failure. They do not require an API key or send network requests.
+The tests simulate model and sandbox responses. They cover tool calls, approval and rejection, workspace boundaries, search limits and UI behavior. Configure both keys locally before running the suite; the offline suite makes no live provider requests.
 
 ## Presentation web app
 
@@ -68,14 +68,18 @@ model turns, tool activity, the answer, and an expandable activity history.
 Each question starts a fresh agent run. Clear session resets this browser session.
 
 The provider now offers addition, listing, UTF-8 reading and case-sensitive file
-search. The web workspace is fixed by the application. Its tools are read-only.
-Path containment checks do not provide a hardened execution sandbox.
+search. The sample workspace is fixed and its file tools are read-only. Python
+execution runs separately in a temporary Daytona sandbox after you approve the
+exact code in the browser. Rejecting a request returns a rejection to the model.
+The approval wait expires after five minutes. File path checks alone do not
+provide an execution sandbox.
 
-For local use, configure `OPENROUTER_API_KEY` in `.env`. For a future Streamlit
+For local use, configure `OPENROUTER_API_KEY` and `DAYTONA_API_KEY` in `.env`. For a future Streamlit
 Community Cloud deployment, set it in the deployment's secrets:
 
 ```toml
-OPENROUTER_API_KEY = "your-key"
+OPENROUTER_API_KEY = "your-openrouter-key"
+DAYTONA_API_KEY = "your-daytona-key"
 ```
 
 Do not commit the real key or `.streamlit/secrets.toml`. Hosting and private viewer
@@ -120,3 +124,19 @@ The check creates a Python sandbox with a two-minute TTL, blocks sandbox network
 egress, prints a message remotely, checks the exit status, and requests deletion
 in a finally block. It uses Daytona compute credits. The sandbox SDK is pinned in
 `requirements.txt`. Keep both provider keys on the application server.
+
+## Streamlit deployment
+
+Use repository `punit363/agent-loop`, branch `main`, and entry point
+`frontend/app.py`. Select Python 3.15 to match the locally tested runtime if it
+is available in Advanced settings. If a different runtime is required, verify
+the dependency installation and tests for that version before the demo.
+
+Configure both provider keys in Streamlit deployment secrets. The deployment
+uses the root `requirements.txt`. Keep the app private for the presentation,
+and verify viewer access before enabling the shared provider credentials.
+No hosted deployment has been verified yet.
+
+Live local checks on 22 December verified that browser approval ran `print(30)`
+in Daytona with output 30 and exit code 0, followed by sandbox deletion. Rejecting
+a second request returned “It was rejected.” All 18 offline tests passed.
