@@ -16,7 +16,7 @@ class WebApprovalTests(unittest.TestCase):
                 ],
             ), patch.object(provider, "run_python", return_value={"output": "30", "exit_code": 0}) as execute:
                 app = AppTest.from_file("frontend/app.py").run()
-                next(button for button in app.button if button.label == "Run Python in Daytona ↗").click().run()
+                next(button for button in app.button if button.label == "Run Python in Daytona").click().run()
                 job = app.session_state["approval_job"]
                 self.assertEqual(job["prompt"], "Use run_python to calculate and print the sum of [10, 15, 5].")
                 pending = job["pending"] or job["requests"].get(timeout=2)
