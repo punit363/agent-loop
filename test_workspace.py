@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from tools import validate_workspace
+from backend.tools import validate_workspace
 
 
 class WorkspaceValidationTests(unittest.TestCase):

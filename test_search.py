@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from tools import find_in_files, search_file
+from backend.tools import find_in_files, search_file
 
 
 class SearchTests(unittest.TestCase):

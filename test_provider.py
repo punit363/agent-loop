@@ -13,7 +13,7 @@ from httpx2 import Request
 from openai import APIError
 
 with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
-    import provider
+    from backend import provider
 
 
 def tool_call(call_id, arguments, name="add_numbers"):

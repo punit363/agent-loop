@@ -24,7 +24,7 @@ if not Path(workspace_path).is_dir():
 
 print(f"Workspace: {workspace_path}")
 
-from provider import ask_llm
+from backend.provider import ask_llm
 
 prompt = input("You: ")
 answer = ask_llm(prompt,workspace_path)

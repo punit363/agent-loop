@@ -1,15 +1,18 @@
-import os
 import json
 import openai
 
-from dotenv import load_dotenv
 from openai import OpenAI
-from tools import add_numbers, list_files, read_file, search_file
-
-load_dotenv()
+from .tools import add_numbers, list_files, read_file, search_file
+from .sandbox import run_python
+from .config import get_api_key
+from daytona import DaytonaError
+from .helper import ask_yes_no
 
 client = OpenAI(
-    base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"]
+    base_url="https://openrouter.ai/api/v1",
+    api_key=get_api_key("OPENROUTER_API_KEY"),
+    timeout=40.0,
+    max_retries=0,
 )
 
 TOOLS = [
@@ -83,17 +86,36 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_python",
+            "description": "executes python code in sandbox environment",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Python code you want to run",
+                    }
+                },
+                "required": ["code"],
+            },
+        },
+    },
 ]
 
 
-def ask_llm(prompt, workspace_path) -> str:
+def ask_llm(prompt, workspace_path, on_event=None) -> str:
     messages = [
         {"role": "user", "content": prompt},
     ]
 
     MAX_TURNS = 5
 
-    for _ in range(MAX_TURNS):
+    for turn in range(MAX_TURNS):
+        if on_event:
+            on_event({"type": "model", "turn": turn + 1})
         try:
             response = client.chat.completions.create(
                 model="recursive/flint-v1.1:free", messages=messages, tools=TOOLS
@@ -110,6 +132,8 @@ def ask_llm(prompt, workspace_path) -> str:
         messages.append(assistant_message.model_dump(exclude_none=True))
 
         for tool_call in assistant_message.tool_calls:
+            if on_event:
+                on_event({"type": "tool_started", "name": tool_call.function.name})
             try:
                 output = ""
                 match tool_call.function.name:
@@ -132,14 +156,40 @@ def ask_llm(prompt, workspace_path) -> str:
                         arguments = json.loads(tool_call.function.arguments)
                         print(f"Running tool: {tool_call.function.name}")
                         result = search_file(
-                            workspace_path, arguments["target"], arguments["query"],arguments["match_limit"]
+                            workspace_path,
+                            arguments["target"],
+                            arguments["query"],
+                            arguments["match_limit"],
                         )
                         output = json.dumps(result)
+                    case "run_python":
+                        arguments = json.loads(tool_call.function.arguments)
+                        print(
+                            f"Agents wants approval to run the following python code: \n {arguments["code"]}"
+                        )
+                        execute = ask_yes_no("Do accept this code execution?")
+                        if execute:
+                            print(f"Running tool: {tool_call.function.name}")
+                            result = run_python(arguments["code"])
+                            output = json.dumps(result)
+                        else:
+                            print(f"User rejected code execution.")
+                            output = "User rejected code execution"
                     case _:
                         raise ValueError(f"Unkown tool : {tool_call.function.name}")
 
-            except (ValueError, KeyError, TypeError, OSError) as error:
+            except (ValueError, KeyError, TypeError, OSError, DaytonaError) as error:
                 output = f"Tool error: {error}"
+
+            if on_event:
+                on_event(
+                    {
+                        "type": "tool_finished",
+                        "name": tool_call.function.name,
+                        "error": output.startswith("Tool error:"),
+                        "output": output,
+                    }
+                )
 
             # add the result of the tool call to the message
             messages.append(
