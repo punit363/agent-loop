@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import TypedDict
 
 
 def add_numbers(a: float, b: float) -> float:
@@ -72,10 +73,15 @@ def search_file(
     if query == "":
         raise ValueError("Empty query detected")
 
-    if not isinstance(match_limit, int) or isinstance(match_limit, bool) or match_limit <= 0:
+    if (
+        not isinstance(match_limit, int)
+        or isinstance(match_limit, bool)
+        or match_limit <= 0
+    ):
         raise ValueError("Match limit must be a positive integer")
 
     matches = []
+
     with target_path.open(encoding="utf-8") as file:
         for line_num, line in enumerate(file, start=1):
             if query in line:
@@ -85,34 +91,58 @@ def search_file(
     return matches
 
 
+class SearchMatch(TypedDict):
+    file: str
+    query_result: list[tuple[int, str]]
+
+
+class SearchError(TypedDict):
+    file: str
+    error: str
+
+
+class MultiFileSearchResult(TypedDict):
+    finds: list[SearchMatch]
+    errors: list[SearchError]
+    truncated: str
+
+
 def find_in_files(
     workspace: Path | str, query: str, files: list[Path | str], match_limit: int
-) -> dict[str, str | list[dict[str, str | list[tuple[int, str]]]]]:
+) -> MultiFileSearchResult:
     if not isinstance(query, str):
         raise ValueError("Query is not a string")
-
     if query == "":
         raise ValueError("Empty query detected")
-
-    if not isinstance(match_limit, int) or isinstance(match_limit, bool) or match_limit <= 0:
+    if (
+        not isinstance(match_limit, int)
+        or isinstance(match_limit, bool)
+        or match_limit <= 0
+    ):
         raise ValueError("Match limit must be a positive integer")
 
-    finds = []
+    # Validate the workspace once before treating target failures as per-file errors.
+    workspace_path = validate_workspace(workspace, ".")
+    finds: list[SearchMatch] = []
+    errors: list[SearchError] = []
     for file in files:
         if match_limit <= 0:
             break
-        query_result = search_file(workspace, file, query, match_limit)
+        try:
+            query_result = search_file(workspace_path, file, query, match_limit)
+        except (OSError, ValueError) as error:
+            errors.append({"file": str(file), "error": str(error)})
+            continue
         match_limit -= len(query_result)
-
         finds.append({"file": str(file), "query_result": query_result})
 
-    result = {}
-    result["finds"] = finds
-    if match_limit > 0:
-        result["truncated"] = (
-            "All files were searched within the match limit."
-        )
+    if match_limit <= 0:
+        status = "Match limit reached; more matches may exist."
+    elif errors:
+        status = "Search completed with errors in some files."
     else:
-        result["truncated"] = "Match limit reached; more matches may exist."
+        status = "All files were searched within the match limit."
+    if match_limit <= 0 and errors:
+        status += " Some files could not be searched."
 
-    return result
+    return {"finds": finds, "errors": errors, "truncated": status}
