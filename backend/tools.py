@@ -1,3 +1,4 @@
+import difflib
 from pathlib import Path
 from typing import TypedDict
 
@@ -146,3 +147,29 @@ def find_in_files(
         status += " Some files could not be searched."
 
     return {"finds": finds, "errors": errors, "truncated": status}
+
+
+def edit_file(
+    workspace: str | Path, target: str | Path, new_content: str,
+    expected_path: Path, expected_content: bytes,
+) -> None:
+    if not isinstance(new_content, str):
+        raise ValueError("New content must be a string")
+    target_path = validate_workspace(workspace, target)
+    if target_path != expected_path or target_path.read_bytes() != expected_content:
+        raise ValueError("File changed since the preview; request a new proposal")
+    target_path.write_bytes(new_content.encode("utf-8"))
+
+
+def generate_diff(old_content: str, new_content: str) -> str:
+    if not isinstance(new_content, str):
+        raise ValueError("New content must be a string")
+    lines = difflib.unified_diff(
+        old_content.splitlines(keepends=True),
+        new_content.splitlines(keepends=True),
+        fromfile="current", tofile="proposed",
+    )
+    return "".join(
+        line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+        for line in lines
+    )

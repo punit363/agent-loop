@@ -25,8 +25,14 @@ if not Path(workspace_path).is_dir():
 print(f"Workspace: {workspace_path}")
 
 from backend.provider import ask_llm
+from backend.helper import ask_yes_no
+
+
+def approve_file_change(target, diff, content):
+    print(f"Proposed change to {target}:\n{diff}")
+    return ask_yes_no("Accept this file change?")
 
 prompt = input("You: ")
-answer = ask_llm(prompt, workspace_path)
+answer = ask_llm(prompt, workspace_path, approve_file_change=approve_file_change)
 
 print("Agent: ", answer)

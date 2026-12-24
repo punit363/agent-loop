@@ -10,7 +10,7 @@ A small Python coding agent that can explore a project, explain code and run Pyt
 
 Each question starts a fresh run. The model can request tools, receive their results and make another request before answering. Runs stop after five model turns. Tool errors and rejected actions go back to the model so it can respond to them.
 
-Available tools cover addition, workspace listing, UTF-8 file reading, case-sensitive search and sandboxed Python execution. Search has a match limit, and file paths are checked against the selected workspace.
+Available tools cover addition, workspace listing, UTF-8 file reading, case-sensitive search, approved file edits in the CLI, and sandboxed Python execution. Search has a match limit, and file paths are checked against the selected workspace.
 
 ### The web workspace
 
@@ -56,7 +56,9 @@ Open the localhost URL printed by Streamlit. The sample files are read-only; Pyt
 python main.py --workspace ./demo_workspace
 ```
 
-The CLI also accepts another workspace directory. A simple tool-chain prompt is:
+The CLI also accepts another workspace directory. For an edit, it shows a diff and asks for approval before replacing the file. If the file has changed since the preview, the edit is rejected. The web app does not support file edits.
+
+A simple tool-chain prompt is:
 
 ```text
 Use the add_numbers tool to add 17 and 25, then add 10 to the result.
@@ -119,6 +121,6 @@ Set both keys in deployment secrets. For a private presentation, configure viewe
 
 The model is `recursive/flint-v1.1:free`; availability, latency and rate limits vary. Free model access doesn't make Daytona execution free.
 
-The agent doesn't edit files or run arbitrary shell commands. Workspace path checks have a symlink race limitation and aren't an execution sandbox. Files read by the agent are sent to OpenRouter, so use non-sensitive demo content.
+The agent cannot run arbitrary shell commands. CLI edits replace an existing UTF-8 file in full after approval; file contents and search output are not yet size-limited. Workspace path and change checks have a race limitation and aren't an execution sandbox. Files read by the agent are sent to OpenRouter, so use non-sensitive demo content.
 
 Original Milestone 2 is still in progress. Next: preserve successful multi-file search results when another file fails, then review output limits, editing and command approvals, retries, cancellation and tool-call limits.

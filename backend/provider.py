@@ -2,7 +2,15 @@ import json
 import openai
 
 from openai import OpenAI
-from .tools import add_numbers, list_files, read_file, search_file
+from .tools import (
+    add_numbers,
+    list_files,
+    read_file,
+    search_file,
+    edit_file,
+    generate_diff,
+    validate_workspace,
+)
 from .sandbox import run_python
 from .config import get_api_key
 from daytona import DaytonaError
@@ -103,10 +111,33 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_file",
+            "description": "replaces content in a target file with new content",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "target": {
+                        "type": "string",
+                        "description": "File path relative to the selected workspace.",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "New content for the file",
+                    },
+                },
+                "required": ["target", "content"],
+            },
+        },
+    },
 ]
 
 
-def ask_llm(prompt, workspace_path, on_event=None, approve_code=None) -> str:
+def ask_llm(
+    prompt, workspace_path, on_event=None, approve_code=None, approve_file_change=None
+) -> str:
     messages = [
         {"role": "user", "content": prompt},
     ]
@@ -179,6 +210,23 @@ def ask_llm(prompt, workspace_path, on_event=None, approve_code=None) -> str:
                         else:
                             print(f"User rejected code execution.")
                             output = "User rejected code execution"
+                    case "edit_file":
+                        arguments = json.loads(tool_call.function.arguments)
+                        if approve_file_change is None:
+                            output = "File editing is unavailable without an approval callback"
+                        else:
+                            target = arguments["target"]
+                            content = arguments["content"]
+                            target_path = validate_workspace(workspace_path, target)
+                            if not target_path.is_file():
+                                raise FileNotFoundError("Target is not a file")
+                            original = target_path.read_bytes()
+                            target_diff = generate_diff(original.decode("utf-8"), content)
+                            if approve_file_change(target, target_diff, content):
+                                edit_file(workspace_path, target, content, target_path, original)
+                                output = "File successfully edited"
+                            else:
+                                output = "User rejected file change"
                     case _:
                         raise ValueError(f"Unkown tool : {tool_call.function.name}")
 
